@@ -14,10 +14,10 @@ actual object AppFeaturePolicy {
     actual val accountDeletionEnabled: Boolean = false
     actual val personalMediaAddonCopyEnabled: Boolean = false
     actual val p2pEnabled: Boolean = true
+    actual val usenetEnabled: Boolean = false
     actual val externalPlayerSupported: Boolean = false
-    actual val trailerPlaybackMode: TrailerPlaybackMode =
-        if (isWindowsDesktop) TrailerPlaybackMode.EXTERNAL else TrailerPlaybackMode.IN_APP
-    actual val heroTrailerPlaybackSupported: Boolean = !isWindowsDesktop
+    actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.IN_APP
+    actual val heroTrailerPlaybackSupported: Boolean = true
     // Fork builds are deployed by the fork pipeline; the official installer would replace them.
     actual val inAppUpdaterEnabled: Boolean = false
     actual val imdbRatingLogoEnabled: Boolean = true
