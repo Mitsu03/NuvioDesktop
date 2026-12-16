@@ -84,6 +84,8 @@ internal object ContinueWatchingEnrichmentCache {
     private val migratedLegacyProfileIds = mutableSetOf<Int>()
     private val _generation = MutableStateFlow(0)
     val generation: StateFlow<Int> = _generation.asStateFlow()
+    private val _savedVersion = MutableStateFlow(0)
+    val savedVersion: StateFlow<Int> = _savedVersion.asStateFlow()
 
     fun warm(profileId: Int) {
         WatchProgressSource.entries.forEach { source ->
@@ -142,6 +144,7 @@ internal object ContinueWatchingEnrichmentCache {
             encoded,
         )
         cachedPayloads[scope] = payload
+        _savedVersion.value += 1
         true
     }
 

@@ -86,6 +86,7 @@ import nuvio.composeapp.generated.resources.settings_meta_details
 import nuvio.composeapp.generated.resources.settings_meta_details_description
 import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback
 import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback_description
+import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback_description_direct_only
 import nuvio.composeapp.generated.resources.settings_meta_episode_cards
 import nuvio.composeapp.generated.resources.settings_meta_episode_cards_description
 import nuvio.composeapp.generated.resources.settings_meta_episode_style_horizontal
@@ -141,20 +142,12 @@ internal fun LazyListScope.metaScreenSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                SettingsChipRow(
-                    title = stringResource(Res.string.settings_meta_background_mode),
-                    description = stringResource(Res.string.settings_meta_background_mode_description),
+                BackgroundModeRow(
                     isTablet = isTablet,
-                    footer = stringResource(uiState.backgroundMode.descriptionRes),
-                ) {
-                    MetaScreenBackgroundMode.entries.forEach { mode ->
-                        Chip(
-                            label = stringResource(mode.labelRes),
-                            selected = uiState.backgroundMode == mode,
-                            onClick = { MetaScreenSettingsRepository.setBackgroundMode(mode) },
-                        )
-                    }
-                }
+                    description = stringResource(Res.string.settings_meta_background_mode_description),
+                    selectedMode = uiState.backgroundMode,
+                    onModeSelected = MetaScreenSettingsRepository::setBackgroundMode,
+                )
                 if (supportsPosterNavigationMotion) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
@@ -169,7 +162,13 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_meta_hero_trailer_playback),
-                        description = stringResource(Res.string.settings_meta_hero_trailer_playback_description),
+                        description = stringResource(
+                            if (AppFeaturePolicy.youTubeTrailerPlaybackEnabled) {
+                                Res.string.settings_meta_hero_trailer_playback_description
+                            } else {
+                                Res.string.settings_meta_hero_trailer_playback_description_direct_only
+                            },
+                        ),
                         checked = uiState.heroTrailerPlayback,
                         isTablet = isTablet,
                         onCheckedChange = { MetaScreenSettingsRepository.setHeroTrailerPlayback(it) },
@@ -449,6 +448,29 @@ private fun List<MetaScreenSectionItem>.visibleMetaSectionSettingsItems(): List<
     } else {
         filterNot { it.key in desktopHeroOwnedMetaSectionKeys }
     }
+
+@Composable
+internal fun BackgroundModeRow(
+    isTablet: Boolean,
+    description: String,
+    selectedMode: MetaScreenBackgroundMode,
+    onModeSelected: (MetaScreenBackgroundMode) -> Unit,
+) {
+    SettingsChipRow(
+        title = stringResource(Res.string.settings_meta_background_mode),
+        description = description,
+        isTablet = isTablet,
+        footer = stringResource(selectedMode.descriptionRes),
+    ) {
+        MetaScreenBackgroundMode.entries.forEach { mode ->
+            Chip(
+                label = stringResource(mode.labelRes),
+                selected = selectedMode == mode,
+                onClick = { onModeSelected(mode) },
+            )
+        }
+    }
+}
 
 private val MetaScreenBackgroundMode.labelRes: StringResource
     get() = when (this) {
