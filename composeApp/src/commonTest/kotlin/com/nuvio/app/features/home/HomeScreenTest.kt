@@ -8,6 +8,7 @@ import com.nuvio.app.features.cloud.CloudLibraryUiState
 import com.nuvio.app.features.cloud.playbackVideoId
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.details.CompletedSeriesEpisode
+import com.nuvio.app.features.tracking.RewatchRunPosition
 import com.nuvio.app.features.watchprogress.CachedInProgressItem
 import com.nuvio.app.features.watchprogress.CachedNextUpItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
@@ -875,6 +876,35 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `rewatch run follows next up metadata resolved through a sibling id`() {
+        val arcCandidate = CompletedSeriesCandidate(
+            content = WatchingContentRef(type = "series", id = "tt15757634"),
+            seasonNumber = 3,
+            episodeNumber = 2,
+            markedAtEpochMs = 2_000L,
+        )
+        val run = RewatchRunPosition(
+            contentId = "tt15757634",
+            matchKeys = listOf("tt9335498"),
+            seasonNumber = 3,
+            episodeNumber = 2,
+            markedAtEpochMs = 2_000L,
+        )
+        fun franchise(markedAtEpochMs: Long) = CompletedSeriesCandidate(
+            content = WatchingContentRef(type = "series", id = "tt9335498"),
+            seasonNumber = 5,
+            episodeNumber = 8,
+            markedAtEpochMs = markedAtEpochMs,
+        )
+
+        assertEquals(run, reanchorHomeNextUpRewatchRun(run, arcCandidate, "tt15757634", arcCandidate))
+        assertEquals(run, reanchorHomeNextUpRewatchRun(run, arcCandidate, "tt9335498", null))
+        assertEquals(run, reanchorHomeNextUpRewatchRun(run, arcCandidate, "tt9335498", franchise(1_000L)))
+        assertNull(reanchorHomeNextUpRewatchRun(run, arcCandidate, "tt9335498", franchise(3_000L)))
+        assertNull(reanchorHomeNextUpRewatchRun(run, arcCandidate, "tt0000001", null))
+    }
+
+    @Test
     fun `stale live next up item is dropped when current seed advances`() {
         val staleNextUp = continueWatchingItem(
             videoId = "show:4:11",
@@ -1176,6 +1206,50 @@ class HomeScreenTest {
         )
 
         assertEquals(HomeNextUpCandidateMetadataOutcome.Dismissed, decision.outcome)
+    }
+
+    @Test
+    fun aShownCardWaitsForTheNextUpOfItsNewSeed() {
+        val shown = listOf(
+            continueWatchingItem(videoId = "show:1:4", subtitle = "S1E4"),
+            continueWatchingItem(videoId = "other:1:2", subtitle = "S1E2"),
+        )
+
+        val awaiting = continueWatchingCardsAwaitingNextUp(
+            shownItems = shown,
+            placedContentIds = setOf("other"),
+            pendingSeeds = mapOf("show" to (1 to 4)),
+            dismissedNextUpKeys = emptySet(),
+            hiddenContentIds = emptySet(),
+        )
+
+        assertEquals(listOf("show:1:4"), awaiting.map { it.videoId })
+    }
+
+    @Test
+    fun aCardLeavesOnceItsSeedIsSettledDismissedOrHidden() {
+        val shown = listOf(continueWatchingItem(videoId = "show:1:4", subtitle = "S1E4"))
+        fun awaiting(
+            pendingSeeds: Map<String, Pair<Int, Int>> = mapOf("show" to (1 to 4)),
+            dismissed: Set<String> = emptySet(),
+            hidden: Set<String> = emptySet(),
+        ) = continueWatchingCardsAwaitingNextUp(shown, emptySet(), pendingSeeds, dismissed, hidden)
+
+        assertTrue(awaiting(pendingSeeds = emptyMap()).isEmpty())
+        assertTrue(awaiting(dismissed = setOf(nextUpDismissKey("show", 1, 3))).isEmpty())
+        assertTrue(awaiting(hidden = setOf("show")).isEmpty())
+    }
+
+    @Test
+    fun nextUpSeedsKeepTheLatestSeedOfEachSeries() {
+        val candidates = listOf(
+            completedSeriesCandidate(1),
+            completedSeriesCandidate(2),
+            completedSeriesCandidate(1).copy(episodeNumber = 0),
+        )
+
+        assertEquals(mapOf("show-1" to (1 to 1), "show-2" to (1 to 2)), candidates.nextUpSeeds())
+        assertEquals(mapOf("show-2" to (1 to 2)), candidates.nextUpSeeds(setOf("show-2")))
     }
 
     private fun progressEntry(
